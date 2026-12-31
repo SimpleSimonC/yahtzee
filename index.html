@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Yahtzee scorecard</title>
+<meta name="claude:search" content="A Yahtzee scorecard for up to six players using real dice. Tap a box to enter a score; bonuses and totals are added automatically. Green felt styling with dice-face category icons.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yahtzee">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--felt:#1f5c46;--card:#fbfcf8;--ink:#17231e;--line:#cbd6cd;--red:#b3262e;--hi:#e4efe6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--felt)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--felt:#0f3025;--card:#18211d;--ink:#e9f0ea;--line:#34453c;--red:#ff7a80;--hi:#233a2e}}
+:root[data-theme=dark]{color-scheme:dark;--felt:#0f3025;--card:#18211d;--ink:#e9f0ea;--line:#34453c;--red:#ff7a80;--hi:#233a2e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--felt);color:var(--ink);font:500 17px 'Barlow Semi Condensed',system-ui,sans-serif;padding:8px}
+header{display:flex;gap:8px;align-items:center;color:#fff;max-width:640px;margin:0 auto 8px}
+h1{font-size:28px;margin:0;flex:1}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+header button{border:1px solid #ffffff80;border-radius:8px;padding:8px 12px}
+.wrap{overflow-x:auto;background:var(--card);border-radius:12px;max-width:640px;margin:auto}
+table{width:100%;border-collapse:collapse;text-align:center}
+th,td{border-bottom:1px solid var(--line);height:42px;padding:0}
+th:first-child{position:sticky;left:0;background:var(--card);text-align:left;padding:0 8px;white-space:nowrap;font-weight:500}
+td{border-left:1px solid var(--line);min-width:58px}
+td button{width:100%;height:42px;font-weight:700;font-size:20px}
+.turn{background:var(--hi)}
+tr.sum th,tr.sum td{font-weight:700;border-bottom:3px double var(--line)}
+tr.total th,tr.total td{font-size:24px;color:var(--red)}
+.die{display:inline-grid;grid-template:repeat(3,1fr)/repeat(3,1fr);width:24px;height:24px;border:1.5px solid var(--ink);border-radius:6px;padding:2px;vertical-align:middle;margin-right:8px}
+.die i{width:4px;height:4px;border-radius:50%;background:var(--red);place-self:center}
+dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);width:min(360px,92vw);padding:16px}
+dialog::backdrop{background:#0009}
+dialog h2{margin:0 0 12px;font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grid button,.row button,input{border:1px solid var(--line);border-radius:8px;min-height:46px;font-size:20px}
+.row{display:flex;gap:8px;margin-top:12px}.row button{flex:1}
+input{width:100%;background:var(--card);color:var(--ink);font-family:inherit;padding:0 10px}
+:focus-visible{outline:3px solid var(--red);outline-offset:-2px}
+</style></head><body>
+<header><h1>Yahtzee</h1><button id="add">Add player</button><button id="new">New game</button></header>
+<div class="wrap"><table id="t"></table></div>
+<dialog id="d"></dialog>
+<script>
+const cats=['Ones','Twos','Threes','Fours','Fives','Sixes','3 of a kind','4 of a kind','Full house','Sm straight','Lg straight','Yahtzee','Chance'];
+const fixed={8:25,9:30,10:40,11:50};
+const pips=[[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]];
+const KEY='yahtzee-v1',blank=n=>({name:n,s:Array(13).fill(null),b:0});
+let P=[blank('Player 1'),blank('Player 2')];
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.length)P=v}catch(e){}
+const $=id=>document.getElementById(id),d=$('d');
+const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const sum=a=>a.reduce((x,y)=>x+(y||0),0);
+const upper=p=>sum(p.s.slice(0,6)),bonus=p=>upper(p)>=63?35:0;
+const total=p=>sum(p.s)+bonus(p)+p.b*100;
+const die=n=>'<span class="die" aria-hidden="true">'+pips[n].map(k=>`<i style="grid-area:${Math.ceil(k/3)}/${(k-1)%3+1}"></i>`).join('')+'</span>';
+function turn(){const c=P.map(p=>p.s.filter(x=>x!==null).length),m=Math.min(...c);return m<13?c.indexOf(m):-1}
+function draw(){
+ try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}
+ const t=turn(),cls=i=>i===t?'turn':'';
+ const row=(label,f,c='')=>`<tr class="${c}"><th>${label}</th>${P.map((p,i)=>`<td class="${cls(i)}">${f(p,i)}</td>`).join('')}</tr>`;
+ const cell=c=>row((c<6?die(c):'')+cats[c],(p,i)=>`<button data-p="${i}" data-c="${c}" aria-label="${esc(p.name)} ${cats[c]}">${p.s[c]??''}</button>`);
+ let h=row('',(p,i)=>`<button data-n="${i}">${esc(p.name)}</button>`);
+ for(let c=0;c<6;c++)h+=cell(c);
+ h+=row('Upper (need 63)',p=>upper(p))+row('Bonus',p=>bonus(p),'sum');
+ for(let c=6;c<13;c++)h+=cell(c);
+ h+=row('Extra Yahtzees',(p,i)=>`<button data-y="${i}">${p.b?p.b*100:'+'}</button>`,'sum')+row('Total',p=>total(p),'total');
+ if(t<0){const best=Math.max(...P.map(total));h+=`<tr><th colspan="${P.length+1}">${esc(P.filter(p=>total(p)===best).map(p=>p.name).join(' and '))} ${P.filter(p=>total(p)===best).length>1?'tie':'wins'} with ${best}</th></tr>`}
+ $('t').innerHTML=h;
+}
+function ask(title,body,buttons){
+ d.innerHTML=`<h2>${esc(title)}</h2>${body}<div class="row"></div>`;
+ [...buttons,['Cancel']].forEach(([label,fn])=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{d.close();if(fn){fn();draw()}};d.lastChild.append(b)});
+ d.showModal();
+}
+function score(i,c){
+ const p=P[i],v=c<6?[0,1,2,3,4,5].map(n=>n*(c+1)):fixed[c]?[0,fixed[c]]:[0,...Array.from({length:26},(_,k)=>k+5)];
+ ask(p.name+': '+cats[c],'<div class="grid">'+v.map(x=>`<button data-v="${x}">${x||'0 (scratch)'}</button>`).join('')+'</div>',p.s[c]!==null?[['Clear box',()=>p.s[c]=null]]:[]);
+ d.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{p.s[c]=+b.dataset.v;d.close();draw()});
+}
+$('t').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;const x=b.dataset;
+ if(x.c)score(+x.p,+x.c);
+ else if(x.y){const p=P[x.y],btn=[];if(p.s[11]===50)btn.push(['Add 100',()=>p.b++]);if(p.b)btn.push(['Remove 100',()=>p.b--]);
+  ask('Extra Yahtzee',p.s[11]===50?'Add the bonus, then score the roll in another box.':'Score 50 in the Yahtzee box first.',btn)}
+ else if(x.n){const p=P[x.n];ask('Edit player','<input id="nm" maxlength="12" aria-label="Name">',[['Save',()=>p.name=$('nm').value.trim()||p.name],...(P.length>1?[['Remove',()=>P.splice(+x.n,1)]]:[])]);$('nm').value=p.name}
+};
+$('add').onclick=()=>{if(P.length<6){P.push(blank('Player '+(P.length+1)));draw()}};
+$('new').onclick=()=>ask('Start a new game?','Scores are cleared. Players stay.',[['Start new game',()=>P=P.map(p=>blank(p.name))]]);
+draw();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
